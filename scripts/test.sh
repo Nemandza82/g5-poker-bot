@@ -5,7 +5,7 @@
 #   scripts/test.sh native     # build native lib, run only native tests
 #   scripts/test.sh all        # build native lib, run everything
 #
-# Prerequisites: sudo apt install -y dotnet-sdk-8.0 build-essential libtbb-dev
+# Prerequisites: sudo apt install -y dotnet-sdk-10.0 build-essential libtbb-dev
 # Extra arguments after the mode are passed to `dotnet test` (e.g. --filter "FullyQualifiedName~Chipzen").
 set -euo pipefail
 
@@ -24,7 +24,7 @@ case "$MODE" in
 esac
 
 for tool in dotnet; do
-  command -v "$tool" >/dev/null || { echo "ERROR: '$tool' not found. sudo apt install -y dotnet-sdk-8.0" >&2; exit 1; }
+  command -v "$tool" >/dev/null || { echo "ERROR: '$tool' not found. sudo apt install -y dotnet-sdk-10.0" >&2; exit 1; }
 done
 
 if [[ "$NEED_NATIVE" == 1 ]]; then
