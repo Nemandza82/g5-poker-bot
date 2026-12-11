@@ -35,7 +35,6 @@ COPY --from=builder /src/DecisionMaking/libdec_making.so ./DecisionMaking.dll
 COPY --from=builder /usr/lib/x86_64-linux-gnu/libtbb.so.12 /usr/lib/x86_64-linux-gnu/
 COPY redist/PreFlopEquities.txt ./
 COPY redist/full_stats_list_hu.bin ./
-COPY redist/PreFlopCharts/200bb/ ./PreFlopCharts/200bb/
 
 # The chiseled base already runs as a non-root user by default -- no USER/groupadd needed
 # (and unavailable anyway: chiseled images ship no shell or package manager).

@@ -10,18 +10,17 @@ namespace G5.Chipzen
 {
     /// <summary>
     /// Layer 2 (poker) adapter: the Chipzen analogue of G5.Acpc's AcpcGame. Owns one BotGameState
-    /// and one OpponentModeling instance for the lifetime of a single match (this process's
-    /// container is expected to play exactly one match, per Chipzen's per-match container model),
-    /// translating Chipzen's wire messages to/from G5.Logic calls.
+    /// for the lifetime of a single match, translating Chipzen's wire messages to/from G5.Logic
+    /// calls. The decision engine (estimator) and what happens with finished hands (opponent
+    /// modeling) are injected, so the adapter itself has no native/data-file dependencies and can
+    /// be unit tested with a fake estimator.
     /// </summary>
     public sealed class ChipzenGame : IChipzenGame, IDisposable
     {
-        private readonly Task<OpponentModeling> _opponentModelingTask;
-        private readonly Task<PreFlopCharts> _preFlopChartsTask;
-        private readonly Task<DecisionMakingContext> _dmContextTask;
+        private readonly Func<IActionEstimator> _estimatorFactory;
+        private readonly System.Action<Hand>? _onHandFinished;
 
         private BotGameState? _botGameState;
-        private DecisionMakingContext? _dmContext;
         private int _heroInd = -1;
         private int _bigBlindSize;
 
@@ -34,15 +33,19 @@ namespace G5.Chipzen
         // convert between the two conventions in both directions.
         private readonly int[] _streetContribution = new int[2];
 
-        public ChipzenGame(Task<OpponentModeling> opponentModelingTask, Task<PreFlopCharts> preFlopChartsTask,
-            Task<DecisionMakingContext> dmContextTask)
+        /// <param name="estimatorFactory">Called once, on the first round_start, to create the action
+        /// estimator. May block (e.g. waiting for background-loaded opponent model / native context).</param>
+        /// <param name="onHandFinished">Called with each finished hand (e.g. to feed opponent modeling).</param>
+        public ChipzenGame(Func<IActionEstimator> estimatorFactory, System.Action<Hand>? onHandFinished = null)
         {
-            _opponentModelingTask = opponentModelingTask;
-            _preFlopChartsTask = preFlopChartsTask;
-            _dmContextTask = dmContextTask;
+            _estimatorFactory = estimatorFactory ?? throw new ArgumentNullException(nameof(estimatorFactory));
+            _onHandFinished = onHandFinished;
         }
 
         private BotGameState Bgs => _botGameState ?? throw new InvalidOperationException("Match has not started yet.");
+
+        /// <summary>Internal game state, exposed for tests only.</summary>
+        internal BotGameState? GameState => _botGameState;
 
         public void OnMatchStart(JsonObject message)
         {
@@ -67,12 +70,9 @@ namespace G5.Chipzen
 
             if (_botGameState is null)
             {
-                // Blocks only if any of these background loads (all started at process startup,
-                // in parallel with the WebSocket connect/handshake) haven't finished yet.
-                Task.WaitAll(_opponentModelingTask, _preFlopChartsTask, _dmContextTask);
-                var opponentModeling = _opponentModelingTask.Result;
-                var preFlopCharts = _preFlopChartsTask.Result;
-                _dmContext = _dmContextTask.Result;
+                // The factory blocks only if background loads (started at process startup, in
+                // parallel with the WebSocket connect/handshake) haven't finished yet.
+                var estimator = _estimatorFactory();
 
                 var playerNames = new string[stacks.Length];
                 playerNames[_heroInd] = "Hero";
@@ -80,8 +80,11 @@ namespace G5.Chipzen
 
                 _botGameState = new BotGameState(playerNames, stacks, _heroInd, dealerSeat, _bigBlindSize,
                     PokerClient.Chipzen, TableType.HeadsUp,
-                    new ModelingEstimator(opponentModeling, PokerClient.Chipzen, _dmContext),
-                    preFlopCharts: preFlopCharts);
+                    estimator,
+                    // Pre-flop charts are not used by the decision logic; don't spend Chipzen's tiny
+                    // CPU/memory budget loading them. Chipzen has no rake, so don't model one.
+                    loadPreFlopCharts: false,
+                    rakeEnabled: false);
             }
             else
             {
@@ -101,8 +104,10 @@ namespace G5.Chipzen
             // blind and acts first preflop in heads-up, per both G5's own convention and
             // Chipzen's Section 5.3 rule), so preflop's street-contribution baseline starts
             // seeded with the blinds rather than zero.
-            _streetContribution[dealerSeat] = _bigBlindSize / 2;
-            _streetContribution[1 - dealerSeat] = _bigBlindSize;
+            // Use what was actually posted (a short stack posts less than the full blind).
+            var handPlayers = _botGameState.getPlayers();
+            for (int i = 0; i < handPlayers.Count; i++)
+                _streetContribution[i] = handPlayers[i].MoneyInPot;
 
             Console.WriteLine($"Hand {(int)state["hand_number"]!} started. Dealer seat: {dealerSeat}, stacks: [{string.Join(", ", stacks)}]");
         }
@@ -183,12 +188,27 @@ namespace G5.Chipzen
             // (confirmed against the protocol's worked example, where a call's reported amount
             // matched the call cost, not the resulting street total). playerActs always wants
             // an increment.
+            //
+            // all_in: the protocol does not specify whether `amount` is the street total (like raise)
+            // or the chips added (like call). All-in always commits the player's whole remaining
+            // stack, so take it from our own stack tracking instead of interpreting `amount`.
+            // BotGameState.playerActs then decides whether that all-in is a call or a raise.
+            int remainingStack = Bgs.getPlayers()[seat].Stack;
+
             int byAmount = actionType switch
             {
-                ActionType.Raise or ActionType.AllIn => amount - _streetContribution[seat],
+                ActionType.Raise => amount - _streetContribution[seat],
+                ActionType.AllIn => remainingStack,
                 ActionType.Call => amount,
                 _ => 0, // fold, check
             };
+
+            if (actionType == ActionType.AllIn &&
+                amount != remainingStack && amount != _streetContribution[seat] + remainingStack)
+            {
+                Console.WriteLine($"WARNING: all_in amount {amount} for seat {seat} matches neither remaining stack " +
+                    $"{remainingStack} nor street total {_streetContribution[seat] + remainingStack} -- state may be out of sync.");
+            }
 
             Bgs.playerActs(actionType, byAmount);
             _streetContribution[seat] += byAmount;
@@ -220,7 +240,7 @@ namespace G5.Chipzen
             }
 
             Bgs.finishHand(winnings);
-            _opponentModelingTask.GetAwaiter().GetResult().addHand(Bgs.getCurrentHand());
+            _onHandFinished?.Invoke(Bgs.getCurrentHand());
         }
 
         public ChipzenAction OnActionRejected(JsonObject message)
@@ -239,13 +259,10 @@ namespace G5.Chipzen
 
         public void Dispose()
         {
+            // Disposes the estimator. Shared resources the estimator was given (native decision
+            // making context, opponent modeling) are owned and disposed by whoever created them.
             _botGameState?.Dispose();
             _botGameState = null;
-
-            // ModelingEstimator no longer owns this (it was injected), so it doesn't dispose it --
-            // that responsibility now lives here, at the same scope that created it.
-            _dmContext?.Dispose();
-            _dmContext = null;
         }
     }
 }

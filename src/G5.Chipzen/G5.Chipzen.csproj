@@ -12,4 +12,8 @@
       <ProjectReference Include="..\G5.Logic\G5.Logic.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+      <InternalsVisibleTo Include="G5.Tests" />
+    </ItemGroup>
+
 </Project>

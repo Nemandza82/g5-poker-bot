@@ -272,6 +272,9 @@ namespace G5Cpp
 
         assert (bigBlindSize > 0);
 
+        if (!rakeEnabled)
+            return (float) winnings;
+
         int rakableWinnings = winnings - std::max(_players[heroInd].moneyInPot() - maxOppMoneyInThePot, 0);
         int rake;
 

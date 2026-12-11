@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- CA2255: ModuleInitializer in a library is intentional here (Debug.Assert -> exception). -->
+    <NoWarn>$(NoWarn);CA2255</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\G5.Logic\G5.Logic.csproj" />
+    <ProjectReference Include="..\G5.Chipzen\G5.Chipzen.csproj" />
+  </ItemGroup>
+
+  <!-- Chipzen wire-message fixtures (already None items by SDK default globbing, so Update, not Include). -->
+  <ItemGroup>
+    <None Update="Fixtures\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!--
+    Native-dependent tests ([Trait("Category","Native")]) need the C++ decision making library and
+    its data files next to the test assembly. Build the library first (make -C src/DecisionMaking,
+    or scripts/test.sh). Like the Dockerfile, the Linux .so is copied under the name the P/Invoke
+    declarations use ("DecisionMaking.dll"). Items are only included if the files exist, so unit
+    tests build and run without them.
+  -->
+  <ItemGroup>
+    <None Include="..\DecisionMaking\libdec_making.so" Link="DecisionMaking.dll"
+          Condition="Exists('..\DecisionMaking\libdec_making.so')"
+          CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="..\..\redist\PreFlopEquities.txt" Link="PreFlopEquities.txt"
+          Condition="Exists('..\..\redist\PreFlopEquities.txt')"
+          CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="..\..\redist\full_stats_list_hu.bin" Link="full_stats_list_hu.bin"
+          Condition="Exists('..\..\redist\full_stats_list_hu.bin')"
+          CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+</Project>

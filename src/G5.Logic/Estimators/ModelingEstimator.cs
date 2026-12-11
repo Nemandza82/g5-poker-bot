@@ -147,7 +147,8 @@ namespace G5.Logic.Estimators
                 gameState.getStreet(),
                 gameState.getNumBets(),
                 gameState.getNumCallers(),
-                gameState.getBigBlingSize(), _dmContext);
+                gameState.getBigBlingSize(),
+                gameState.isRakeEnabled(), _dmContext);
         }
     }
 }

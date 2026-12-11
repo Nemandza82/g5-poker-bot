@@ -1,9 +1,8 @@
 using System;
-using System.IO;
-using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using G5.Logic;
+using G5.Logic.Estimators;
 
 namespace G5.Chipzen
 {
@@ -47,10 +46,6 @@ namespace G5.Chipzen
                 return new OpponentModeling("full_stats_list_hu.bin", TableType.HeadsUp, options);
             });
 
-            string assemblyFolder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!;
-            var preFlopChartsTask = Task.Run(() =>
-                new PreFlopCharts(Path.Combine(assemblyFolder, "PreFlopCharts", "200bb")));
-
             // Also forces the native DecisionMaking.dll/libdec_making.so to be loaded/linked now
             // (the first P/Invoke call into it is what actually maps the library into the
             // process), instead of on the first hand.
@@ -63,13 +58,28 @@ namespace G5.Chipzen
                 await client.ConnectAsync(cts.Token);
                 Console.WriteLine($"Connected. Match id: {client.MatchId}");
 
-                using var game = new ChipzenGame(opponentModelingTask, preFlopChartsTask, dmContextTask);
+                // Blocks (on the first round_start) only if the background loads aren't done yet.
+                IActionEstimator CreateEstimator() => new ModelingEstimator(
+                    opponentModelingTask.GetAwaiter().GetResult(),
+                    PokerClient.Chipzen,
+                    dmContextTask.GetAwaiter().GetResult());
+
+                using var game = new ChipzenGame(CreateEstimator,
+                    hand => opponentModelingTask.GetAwaiter().GetResult().addHand(hand));
+
                 await client.RunAsync(game, cts.Token);
             }
             catch (Exception ex)
             {
                 Console.Error.WriteLine("Fatal error: " + ex);
                 return 1;
+            }
+            finally
+            {
+                // The native decision-making context is shared with (not owned by) the estimator,
+                // so it is released here, after the game (and its estimator) has been disposed.
+                if (dmContextTask.IsCompletedSuccessfully)
+                    dmContextTask.Result.Dispose();
             }
 
             Console.WriteLine("Bot exiting cleanly.");

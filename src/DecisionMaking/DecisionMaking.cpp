@@ -84,10 +84,7 @@ namespace G5Cpp
                 numShowDowns += stats.numShowDowns;
                 showDown_NumValidRuns += stats.showDown_NumValidRuns;
 
-                for (const auto& node : leafLog)
-                {
-                    leafLog.push_back(node);
-                }
+                leafLog.insert(leafLog.end(), stats.leafLog.begin(), stats.leafLog.end());
             }
 
             void saveToFile(const char* filename)
@@ -888,7 +885,7 @@ namespace G5Cpp
     } // namespace
 
     extern "C" G5_EXPORT void __stdcall EstimateEV(float& checkCallEV, float& betRaiseEV, int buttonInd, int heroIndex, const HoleCards& heroHoleCards,
-        const PlayerDTO* players, int nPlayers, const Card* cardsInBoard, Street street, int numBets, int numCallers, int bigBlindSize, const void* gc)
+        const PlayerDTO* players, int nPlayers, const Card* cardsInBoard, Street street, int numBets, int numCallers, int bigBlindSize, int rakeEnabled, const void* gc)
     {
         // Get the GameContext
         const GameContext* gcPtr = static_cast<const GameContext*>(gc);
@@ -902,6 +899,7 @@ namespace G5Cpp
         DMStats stats;
         {
             GameState prms(tt, buttonInd, heroIndex, heroHoleCards, players, nPlayers, board, street, numBets, numCallers, bigBlindSize, *gcPtr);
+            prms.rakeEnabled = (rakeEnabled != 0);
 
             switch (street)
             {

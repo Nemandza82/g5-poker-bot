@@ -278,10 +278,10 @@ namespace G5.Logic
         private static extern void EstimateEV(ref float checkCallEV, ref float betRaiseEV, int buttonInd, int heroIndex, ref Unmanaged_HoleCards heroHoleCards,
             [In, MarshalAs(UnmanagedType.LPArray, SizeParamIndex = 0)]Unmanaged_Player[] players, int nPlayers,
             [In, MarshalAs(UnmanagedType.LPArray, SizeParamIndex = 0)]Unmanaged_Card[] board,
-            int street, int numBets, int numCallers, int bigBlindSize, IntPtr gc);
+            int street, int numBets, int numCallers, int bigBlindSize, int rakeEnabled, IntPtr gc);
 
         public static void Holdem_EstimateEV(out float checkCallEV, out float betRaiseEV, int buttonInd, int heroIndex, HoleCards heroHoleCards,
-            List<Player> playerList, Board board, Street street, int numBets, int numCallers, int bigBlindSize, DecisionMakingContext dmContext)
+            List<Player> playerList, Board board, Street street, int numBets, int numCallers, int bigBlindSize, bool rakeEnabled, DecisionMakingContext dmContext)
         {
             Unmanaged_HoleCards uHoleCards = new Unmanaged_HoleCards(heroHoleCards);
             Unmanaged_Player[] players = new Unmanaged_Player[playerList.Count];
@@ -297,7 +297,7 @@ namespace G5.Logic
             betRaiseEV = 0.0f;
 
             EstimateEV(ref checkCallEV, ref betRaiseEV, buttonInd, heroIndex, ref uHoleCards, players, playerList.Count, cards,
-                (int)street, numBets, numCallers, bigBlindSize, dmContext.GC);
+                (int)street, numBets, numCallers, bigBlindSize, rakeEnabled ? 1 : 0, dmContext.GC);
         }
     }
 }

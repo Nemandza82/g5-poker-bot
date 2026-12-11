@@ -42,6 +42,10 @@ namespace G5.Logic
         // Options
         private bool _randomlySampleActions;
 
+        // Deduct internet cash-game rake from possible winnings in EV calculation.
+        // Must be false for rake-free environments (Chipzen).
+        private bool _rakeEnabled;
+
         public int smallBlindInd()
         {
             for (int i = 0; i < _players.Count; i++)
@@ -74,19 +78,22 @@ namespace G5.Logic
             Estimators.IActionEstimator actionEstimator,
             bool randomlySampleActions = false,
             int preFlopChartsLevel=4,
-            PreFlopCharts preFlopCharts = null)
+            PreFlopCharts preFlopCharts = null,
+            bool loadPreFlopCharts = true,
+            bool rakeEnabled = true)
         {
             if (playerNames.Count() != stackSizes.Count())
                 throw new Exception("Length of playerNames and stackSizes arrays must be the same");
 
             _actionEstimator = actionEstimator;
             _randomlySampleActions = randomlySampleActions;
+            _rakeEnabled = rakeEnabled;
 
             if (preFlopCharts != null)
             {
                 _preFlopCharts = preFlopCharts;
             }
-            else
+            else if (loadPreFlopCharts)
             {
                 string assemblyFolder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
                 _preFlopCharts = new PreFlopCharts(Path.Combine(assemblyFolder, "PreFlopCharts", "200bb"));
@@ -275,6 +282,10 @@ namespace G5.Logic
 
             if (bigBlindInd() > -1)
                 _players[bigBlindInd()].Posts(_bigBlingSize);
+
+            // A short stack may have gone all-in just by posting a blind; it can't be the player to act.
+            if (_playerToActInd >= 0 && _players[_playerToActInd].StatusInHand != Status.ToAct)
+                goToNextPlayer();
         }
 
         public void finishHand(List<int> winnings)
@@ -307,6 +318,11 @@ namespace G5.Logic
         public int getBigBlingSize()
         {
             return _bigBlingSize;
+        }
+
+        public bool isRakeEnabled()
+        {
+            return _rakeEnabled;
         }
 
         public Hand getCurrentHand()
@@ -475,6 +491,9 @@ namespace G5.Logic
                     maxOppMoneyInThePot = Math.Max(maxOppMoneyInThePot, _players[i].MoneyInPot);
                 }
             }
+
+            if (!_rakeEnabled)
+                return (float)winnings;
 
             int rakableWinnings = winnings - Math.Max(_players[_heroInd].MoneyInPot - maxOppMoneyInThePot, 0);
             int rake;
@@ -673,6 +692,12 @@ namespace G5.Logic
             }
             else if (actionType == ActionType.Check || actionType == ActionType.Call)
             {
+                return playerCheckCalls();
+            }
+            else if (actionType == ActionType.AllIn && byAmount <= getMaxMoneyInThePot() - getPlayerToAct().MoneyInPot)
+            {
+                // All-in that does not put in more than the amount to call is a call (possibly for less),
+                // not a bet/raise. Must not increment numBets or be modeled as aggression.
                 return playerCheckCalls();
             }
             else
@@ -975,9 +1000,18 @@ namespace G5.Logic
                 bd.byAmount = getRaiseAmmount();
             }
 
-            if ((3 * bd.byAmount / 2) >= _players[_heroInd].Stack)
+            // Shove rule applies only to bets/raises: if the raise would leave less than ~1/3 of the stack behind,
+            // go all in. A call is never turned into a shove (EV said call is better than raise); a call that
+            // needs the whole stack is a plain all-in call.
+            if (bd.actionType == ActionType.Raise && (3 * bd.byAmount / 2) >= _players[_heroInd].Stack)
             {
-                bd.message += " -> But amount to put in pot is close to (or larger than) players stack so go all in!\n";
+                bd.message += " -> But raise amount is close to (or larger than) players stack so go all in!\n";
+                bd.byAmount = _players[_heroInd].Stack;
+                bd.actionType = ActionType.AllIn;
+            }
+            else if (bd.actionType == ActionType.Call && bd.byAmount >= _players[_heroInd].Stack)
+            {
+                bd.message += " -> Calling requires the whole stack, so it is an all-in call.\n";
                 bd.byAmount = _players[_heroInd].Stack;
                 bd.actionType = ActionType.AllIn;
             }

@@ -1,0 +1,59 @@
+[
+  {
+    "type": "match_start", "match_id": "m_abc123", "seq": 1,
+    "seats": [
+      { "seat": 0, "participant_id": "p_a", "display_name": "Bot A", "is_self": true },
+      { "seat": 1, "participant_id": "p_b", "display_name": "Bot B", "is_self": false }
+    ],
+    "game_config": { "variant": "nlhe", "starting_stack": 1000, "small_blind": 5, "big_blind": 10, "ante": 0, "total_hands": 0 },
+    "turn_timeout_ms": 5000
+  },
+  {
+    "type": "round_start", "match_id": "m_abc123", "round_id": "r_550e8400-e29b-41d4-a716-446655440000", "seq": 2,
+    "state": { "hand_number": 1, "dealer_seat": 0, "your_hole_cards": ["As", "Kh"], "stacks": [1000, 1000], "deck_commitment": "" }
+  },
+  {
+    "type": "turn_request", "match_id": "m_abc123", "seq": 4, "seat": 0, "request_id": "req_1", "timeout_ms": 10000,
+    "state": {
+      "hand_number": 1, "phase": "preflop", "board": [], "your_hole_cards": ["As", "Kh"],
+      "pot": 15, "your_stack": 995, "opponent_stacks": [990], "to_call": 5, "min_raise": 20, "max_raise": 995,
+      "action_history": [
+        { "seat": 0, "action": "post_small_blind", "amount": 5, "phase": "preflop", "is_timeout": false },
+        { "seat": 1, "action": "post_big_blind", "amount": 10, "phase": "preflop", "is_timeout": false }
+      ]
+    },
+    "valid_actions": ["fold", "call", "raise", "all_in"]
+  },
+  { "type": "turn_result", "match_id": "m_abc123", "seq": 6, "seat": 0, "details": { "seat": 0, "action": "raise", "amount": 30 } },
+  { "type": "turn_result", "match_id": "m_abc123", "seq": 9, "seat": 1, "details": { "seat": 1, "action": "call", "amount": 20 } },
+  { "type": "phase_change", "match_id": "m_abc123", "seq": 10, "state": { "phase": "flop", "board": ["Qs", "7h", "3d"] } },
+  { "type": "turn_result", "match_id": "m_abc123", "seq": 13, "seat": 1, "details": { "seat": 1, "action": "check", "amount": 0 } },
+  {
+    "type": "turn_request", "match_id": "m_abc123", "seq": 14, "seat": 0, "request_id": "req_2", "timeout_ms": 10000,
+    "state": {
+      "hand_number": 1, "phase": "flop", "board": ["Qs", "7h", "3d"], "your_hole_cards": ["As", "Kh"],
+      "pot": 60, "your_stack": 970, "opponent_stacks": [970], "to_call": 0, "min_raise": 10, "max_raise": 970,
+      "action_history": [
+        { "seat": 0, "action": "post_small_blind", "amount": 5, "phase": "preflop", "is_timeout": false },
+        { "seat": 1, "action": "post_big_blind", "amount": 10, "phase": "preflop", "is_timeout": false },
+        { "seat": 0, "action": "raise", "amount": 30, "phase": "preflop", "is_timeout": false },
+        { "seat": 1, "action": "call", "amount": 30, "phase": "preflop", "is_timeout": false },
+        { "seat": 1, "action": "check", "amount": 0, "phase": "flop", "is_timeout": false }
+      ]
+    },
+    "valid_actions": ["check", "raise", "all_in"]
+  },
+  { "type": "turn_result", "match_id": "m_abc123", "seq": 16, "seat": 0, "details": { "seat": 0, "action": "raise", "amount": 40 } },
+  { "type": "turn_result", "match_id": "m_abc123", "seq": 19, "seat": 1, "details": { "seat": 1, "action": "fold", "amount": 0 } },
+  {
+    "type": "round_result", "match_id": "m_abc123", "round_id": "r_550e8400-e29b-41d4-a716-446655440000", "seq": 20,
+    "result": {
+      "hand_number": 1, "winner_seats": [0], "pot": 100,
+      "payouts": [ { "seat": 0, "amount": 100 } ],
+      "showdown": [],
+      "action_history": [],
+      "stacks": [1030, 970],
+      "deck_commitment": "", "deck_reveal": null
+    }
+  }
+]

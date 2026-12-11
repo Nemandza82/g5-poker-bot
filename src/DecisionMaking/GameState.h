@@ -46,6 +46,10 @@ namespace G5Cpp
 
         int BETS_CUTOFF_POST_FLOP = 2;
 
+        // When false, getPossibleWinnings() does not deduct the (internet cash game) rake.
+        // Rake-free environments (ACPC, Chipzen) should turn it off.
+        bool rakeEnabled = true;
+
         GameState(TableType tableType, int buttonInd, int heroIndex, const HoleCards& heroHoleCards, const PlayerDTO* players, int nPlayers, const Board& board, Street street,
             int numBets, int numCallers, int bigBlindSize, const GameContext& aGc);
 

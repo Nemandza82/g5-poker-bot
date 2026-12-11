@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System;
+using System.Diagnostics;
 
 
 namespace G5.Logic
@@ -71,7 +72,11 @@ namespace G5.Logic
         public void Posts(int amount)
         {
             Debug.Assert(StatusInHand == Status.ToAct);
-            StatusInHand = Status.ToAct;
+
+            // A player can't post more than they have: a short stack posts what's left and is all-in.
+            amount = Math.Min(amount, Stack);
+
+            StatusInHand = (amount == Stack) ? Status.AllIn : Status.ToAct;
             BetAmount = amount;
             MoneyInPot += amount;
             Stack -= amount;

@@ -6,3 +6,9 @@ obj
 /dl/__pycache__
 /tools/mock-chipzen-server/bin
 *.tar.gz
+
+# Native build outputs and test results
+src/DecisionMaking/*.o
+src/DecisionMaking/*.so
+TestResults/
+**/bin/
